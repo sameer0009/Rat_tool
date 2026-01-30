@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ANTI-TOOL | Authorized Research C2</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <style>
+        :root {
+            --bg: #050508;
+            --panel: rgba(20, 20, 30, 0.7);
+            --accent: #00f2ff;
+            --accent-glow: rgba(0, 242, 255, 0.3);
+            --danger: #ff3e3e;
+            --danger-glow: rgba(255, 62, 62, 0.3);
+            --text-main: #e0e0f0;
+            --text-dim: #9090a0;
+            --border: rgba(255, 255, 255, 0.08);
+            --font-main: 'Outfit', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* Subtle Background Animation */
+        body::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle at center, rgba(0, 242, 255, 0.03) 0%, transparent 40%);
+            animation: drift 20s linear infinite;
+            z-index: -1;
+        }
+
+        @keyframes drift {
+            from {
+                transform: rotate(0deg);
+            }
+
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        /* Sidebar */
+        aside {
+            width: 280px;
+            background: rgba(10, 10, 15, 0.8);
+            backdrop-filter: blur(20px);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 30px 20px;
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            letter-spacing: 2px;
+            color: var(--accent);
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo-icon {
+            width: 24px;
+            height: 24px;
+            background: var(--accent);
+            clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+            box-shadow: 0 0 15px var(--accent-glow);
+        }
+
+        nav {
+            flex: 1;
+        }
+
+        .nav-item {
+            padding: 12px 15px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            color: var(--text-dim);
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid transparent;
+        }
+
+        .nav-item:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.03);
+            border-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav-item.active {
+            background: rgba(0, 242, 255, 0.08);
+            color: var(--accent);
+            border-color: rgba(0, 242, 255, 0.2);
+            box-shadow: inset 0 0 20px rgba(0, 242, 255, 0.05);
+        }
+
+        /* Main Content */
+        main {
+            flex: 1;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            gap: 30px;
+            position: relative;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .status-card {
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px 30px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: #2ed573;
+            box-shadow: 0 0 10px #2ed573;
+        }
+
+        /* Terminal & Modules */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 340px;
+            gap: 30px;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .module-card {
+            background: var(--panel);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transition: border-color 0.3s;
+        }
+
+        .module-card:focus-within {
+            border-color: var(--accent);
+        }
+
+        .card-header {
+            padding: 20px 25px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .terminal-container {
+            flex: 1;
+            padding: 20px;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            line-height: 1.6;
+            overflow-y: auto;
+            color: #b0b0c0;
+            background: rgba(0, 0, 0, 0.3);
+        }
+
+        .terminal-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .terminal-container::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .log-entry {
+            margin-bottom: 8px;
+            animation: slideIn 0.2s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateX(-5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        .log-time {
+            color: var(--accent);
+            opacity: 0.6;
+            margin-right: 10px;
+            font-size: 0.8rem;
+        }
+
+        .log-type {
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: bold;
+            margin-right: 8px;
+            text-transform: uppercase;
+        }
+
+        .type-info {
+            background: rgba(0, 242, 255, 0.1);
+            color: var(--accent);
+        }
+
+        .type-error {
+            background: rgba(255, 62, 62, 0.1);
+            color: var(--danger);
+        }
+
+        /* Controls */
+        .controls-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 25px;
+        }
+
+        .input-group {
+            position: relative;
+            margin-bottom: 10px;
+        }
+
+        input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 14px 20px;
+            border-radius: 12px;
+            font-family: var(--font-mono);
+            transition: all 0.3s;
+            outline: none;
+        }
+
+        input:focus {
+            border-color: var(--accent);
+            background: rgba(0, 0, 0, 0.6);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            font-family: var(--font-main);
+            font-size: 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: #050508;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px var(--accent-glow);
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+        }
+
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--accent);
+        }
+
+        .btn-danger {
+            margin-top: auto;
+            background: rgba(255, 62, 62, 0.1);
+            color: var(--danger);
+            border: 1px solid rgba(255, 62, 62, 0.2);
+        }
+
+        .btn-danger:hover {
+            background: var(--danger);
+            color: #fff;
+            box-shadow: 0 8px 25px var(--danger-glow);
+            transform: scale(1.02);
+        }
+
+        /* Tooltip-like Info */
+        .info-label {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .info-value {
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+    </style>
+</head>
+
+<body>
+    <aside>
+        <div class="logo">
+            <div class="logo-icon"></div>
+            ANTI-TOOL
+        </div>
+
+        <nav id="moduleNav">
+            <div class="nav-item active" data-mod="terminal">
+                <span>⚡</span> Shell Execution
+            </div>
+            <div class="nav-item" data-mod="processes">
+                <span>💠</span> Process Manager
+            </div>
+            <div class="nav-item" data-mod="files">
+                <span>📁</span> File Explorer
+            </div>
+            <div class="nav-item" data-mod="network">
+                <span>🌐</span> Network Audit
+            </div>
+            <div class="nav-item" data-mod="system">
+                <span>🛠️</span> System Info
+            </div>
+        </nav>
+
+        <button class="btn-danger" onclick="triggerKillSwitch()">
+            <span>🛑</span> GLOBAL KILL-SWITCH
+        </button>
+    </aside>
+
+    <main>
+        <div class="header">
+            <div class="status-card">
+                <div class="indicator" id="socketStatus"></div>
+                <div>
+                    <div class="info-label">Active Connection</div>
+                    <div class="info-value" id="currentDeviceId">AND_DEV_01 [SECURE]</div>
+                </div>
+            </div>
+
+            <div class="status-card" style="min-width: 200px;">
+                <div>
+                    <div class="info-label">Current Task</div>
+                    <div class="info-value" style="color: var(--accent)" id="activeTaskStatus">System Idle</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid">
+            <!-- Central Feed -->
+            <div class="module-card">
+                <div class="card-header">
+                    <div style="font-weight: 600">MISSION LOG & FEED</div>
+                    <button class="btn-outline" style="width: auto; padding: 5px 15px; font-size: 0.7rem"
+                        onclick="clearTerminal()">CLEAR</button>
+                </div>
+                <div class="terminal-container" id="terminalFeed">
+                    <!-- Logs appear here -->
+                </div>
+            </div>
+
+            <!-- Contextual Controls -->
+            <div class="module-card">
+                <div class="card-header">
+                    <div style="font-weight: 600">COMMAND CENTER</div>
+                </div>
+                <div class="controls-panel">
+                    <div id="shellControls">
+                        <div class="info-label">Command Execution</div>
+                        <input type="text" id="commandInput" placeholder="bash command...">
+                        <button class="btn-primary" onclick="runShell()">EXECUTE COMMAND</button>
+                    </div>
+
+                    <div style="margin-top: 10px; display: grid; gap: 10px;">
+                        <button class="btn-outline" onclick="requestLogs()">
+                            <span>📋</span> STREAM LOGS
+                        </button>
+                        <button class="btn-outline" onclick="requestProcessList()">
+                            <span>💠</span> LIST PROCESSES
+                        </button>
+                        <button class="btn-outline" onclick="requestCapture()">
+                            <span>📸</span> SCREEN CAPTURE
+                        </button>
+                        <button class="btn-outline" onclick="requestNetwork()">
+                            <span>🌐</span> NETWORK AUDIT
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const socket = io('http://localhost:3000');
+        const feed = document.getElementById('terminalFeed');
+        const statusInd = document.getElementById('socketStatus');
+
+        socket.on('connect', () => {
+            statusInd.style.background = '#2ed573';
+            statusInd.style.boxShadow = '0 0 10px #2ed573';
+            addLog('SYSTEM', 'Encrypted connection established with Control Server.', 'info');
+        });
+
+        socket.on('disconnect', () => {
+            statusInd.style.background = '#ff3e3e';
+            statusInd.style.boxShadow = '0 0 10px rgba(255, 62, 62, 0.5)';
+            addLog('SYSTEM', 'Connection lost.', 'error');
+        });
+
+        socket.on('diagnostic_data', (payload) => {
+            let message = "";
+            let type = "info";
+
+            switch (payload.type) {
+                case 'shell_out':
+                    message = payload.data;
+                    break;
+                case 'process_list':
+                    message = `Retrieved ${payload.data.processes.length} active processes.`;
+                    console.table(payload.data.processes);
+                    break;
+                case 'network_audit':
+                    message = `Network audit complete. Status: ${payload.data.connected ? 'ONLINE' : 'OFFLINE'}`;
+                    break;
+                case 'system_info':
+                    message = `Environment Info: ${payload.data.manufacturer} ${payload.data.model} (API ${payload.data.sdkInt})`;
+                    break;
+                case 'error':
+                    message = payload.error;
+                    type = "error";
+                    break;
+                default:
+                    message = JSON.stringify(payload.data);
+            }
+
+            addLog(payload.type.toUpperCase(), message, type);
+            document.getElementById('activeTaskStatus').innerText = 'Task Completed';
+            setTimeout(() => { document.getElementById('activeTaskStatus').innerText = 'System Idle'; }, 3000);
+        });
+
+        function addLog(type, msg, level = 'info') {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const time = new Date().toLocaleTimeString('en-GB', { hour12: false });
+
+            entry.innerHTML = `
+                <span class="log-time">[${time}]</span>
+                <span class="log-type type-${level}">${type}</span>
+                <span class="log-msg">${msg}</span>
+            `;
+
+            feed.appendChild(entry);
+            feed.scrollTop = feed.scrollHeight;
+        }
+
+        function clearTerminal() { feed.innerHTML = ''; }
+
+        function runShell() {
+            const cmd = document.getElementById('commandInput').value;
+            if (!cmd) return;
+            addLog('CMD', `Executing: ${cmd}`);
+            socket.emit('request_shell', { deviceId: 'ANDROID_DEVICE_01', command: cmd });
+            document.getElementById('activeTaskStatus').innerText = 'Executing...';
+            document.getElementById('commandInput').value = '';
+        }
+
+        function requestLogs() {
+            addLog('TASK', 'Requesting environment logstream...');
+            socket.emit('request_shell', { deviceId: 'ANDROID_DEVICE_01', command: 'logcat -d' });
+        }
+
+        function requestProcessList() {
+            addLog('TASK', 'Requesting authorized process enumeration...');
+            socket.emit('request_ps', { deviceId: 'ANDROID_DEVICE_01' });
+        }
+
+        function requestCapture() {
+            addLog('TASK', 'Requesting authorized screen verification...');
+            socket.emit('request_capture', { deviceId: 'ANDROID_DEVICE_01' });
+        }
+
+        function requestNetwork() {
+            addLog('TASK', 'Initiating network connection audit...');
+            socket.emit('request_net', { deviceId: 'ANDROID_DEVICE_01' });
+        }
+
+        function triggerKillSwitch() {
+            if (confirm("DANGER: BROADCAST EMERGENCY SHUTDOWN SIGNAL?")) {
+                fetch('/api/admin/kill-switch', {
+                    method: 'POST',
+                    headers: { 'x-api-key': 'authorized_researcher_only_key' }
+                }).then(() => addLog('SECURITY', 'Global Emergency Shutdown Broadcasted.', 'error'));
+            }
+        }
+
+        // Navigation simulation
+        document.querySelectorAll('.nav-item').forEach(item => {
+            item.addEventListener('click', () => {
+                document.querySelector('.nav-item.active').classList.remove('active');
+                item.classList.add('active');
+                addLog('NAV', `Switched module to: ${item.innerText.trim()}`);
+            });
+        });
+    </script>
+</body>
+
+</html>
